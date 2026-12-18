@@ -1,5 +1,9 @@
 \documentclass[12pt]{article}
 \input{article_style.tex}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{float}
+
 
 \title{Raport projektowy\\Uczenie się ze wzmocnieniem}
 \author{Igor Paśko}
@@ -113,55 +117,61 @@ Epizod kończy się w przypadku:
 \section{Implementacja}
 
 \subsection{Struktura repozytorium}
-Projekt będzie opierał się na czystej strukturze katalogów przechowującej kod środowiska, skrypty trenujące oraz raport w LaTeX-u:
+Projekt opiera się na strukturze katalogów przechowującej kod środowiska, skrypty trenujące, wyniki eksperymentów oraz raport w LaTeX-u:
 
 \begin{verbatim}
-repozytorium/
-|-- src/
-|   |-- environment.py
-|   |-- agent.py
-|   `-- main.py
+RL-bullet-dodge/
 |-- experiments/
 |-- report/
 |-- results/
-`-- README.md
+|   |-- baseline_results.json
+|   |-- dqn_learning_curve.png
+|   |-- dqn_policy.pt
+|   `-- dqn_results.json
+|-- src/
+|   |-- __init__.py
+|   |-- dqn_agent.py
+|   |-- environment.py
+|   |-- random_agent.py
+|   |-- train_baseline.py
+|   `-- train_dqn.py
+|-- .gitignore
+|-- README.md
+`-- requirements.txt
 \end{verbatim}
 
 \subsection{Środowisko}
-Środowisko zostanie zaimplementowane w języku Python z wykorzystaniem biblioteki \texttt{Pygame} lub jako dedykowana klasa kompatybilna z interfejsem \texttt{Gymnasium}. Posiadać będzie funkcję \texttt{reset()} inicjalizującą pozycję gracza i listę pocisków oraz funkcję \texttt{step(action)}, która wykonuje ruch, aktualizuje pozycje pocisków, wykrywa kolizje i zwraca krotkę \texttt{(next\_state, reward, done, info)}.
+Środowisko zostało zaimplementowane w języku Python w pliku \texttt{src/environment.py} jako klasa \texttt{BulletDodgeEnv} z opcjonalnym renderowaniem w bibliotece \texttt{Pygame}. Plansza ma wymiary $500 \times 500\,\text{px}$, promień agenta wynosi $12\,\text{px}$ (prędkość $6.0\,\text{px/krok}$), a promień pocisku $6\,\text{px}$ (prędkość bazowa $4.0\,\text{px/krok}$). Nowe pociski pojawiają się co $15$ kroków na losowej krawędzi planszy i kierują się w stronę pozycji agenta z losowym rozrzutem. Metoda \texttt{reset()} inicjalizuje stan początkowy (pozycję agenta na środku oraz $3$ początkowe pociski), a \texttt{step(action)} aktualizuje ruch, wykrywa kolizje i zwraca krotkę \texttt{(next\_state, reward, done, info)} ze znormalizowanym wektorem $34$ cech.
+
 
 \subsection{Agent bazowy}
-Jako punkt odniesienia (baseline) zostanie zaimplementowany agent losowy (\textit{Random Agent}), który w każdym kroku wybiera akcję losowo z rozkładu jednostajnego. Posłuży on do wykazania, że algorytm uczenia ze wzmocnieniem faktycznie uczy się efektywnej polityki unikania.
+Jako punkt odniesienia (baseline) zaimplementowano agenta losowego (\texttt{RandomAgent} w pliku \texttt{src/random\_agent.py}), który w każdym kroku wybiera akcję losowo z rozkładu jednostajnego spośród $5$ dostępnych ruchów, bez korzystania z obserwacji stanu ani aktualizacji parametrów. Ewaluacja uruchamiana skryptem \texttt{src/train\_baseline.py} obsługuje opcjonalne renderowanie w \texttt{Pygame} oraz zapisuje podsumowanie metryk (średni zwrot, odchylenie standardowe, długość epizodu, liczbę ominiętych pocisków i \texttt{success\_rate}) do pliku \texttt{results/baseline\_results.json}. Dzięki temu pozwala w obiektywny sposób ocenić, czy polityka wyuczona przez DQN faktycznie poprawia przeżywalność względem zachowania czysto losowego.
+
 
 \subsection{Agent uczący się}
+W etapie E2 zaimplementowano agenta \textbf{Deep Q-Network (DQN)} w bibliotece \texttt{PyTorch} (\texttt{src/dqn\_agent.py}, \texttt{src/train\_dqn.py}). Sieć \texttt{QNetwork} (MLP) przyjmuje $34$-wymiarowy wektor obserwacji, zawiera dwie warstwy ukryte po $128$ neuronów z aktywacją \texttt{ReLU} oraz warstwę wyjściową o $5$ neuronach odpowiadających wartościom $Q(s,a)$.
 
-Należy opisać zastosowany algorytm RL lub DRL, jego parametry oraz sposób implementacji. W przypadku Q-tab należy opisać reprezentację tablicy wartości. W przypadku DRL należy opisać wejścia modelu, wyjścia modelu, architekturę oraz sposób uczenia.
+Proces uczenia stabilizuje bufor powtórzeń (\textit{Replay Buffer}) o pojemności $50\,000$ przejść, sieć docelowa (\textit{target network}) synchronizowana co $500$ kroków oraz funkcja straty Hubera (\texttt{SmoothL1Loss}) z przycinaniem gradientów (\texttt{max\_norm=10.0}). Trening prowadzono optymalizatorem Adam ($\text{lr}=10^{-3}$, $\gamma=0.99$, \texttt{batch\_size}=64) z polityką $\varepsilon$-greedy ($\varepsilon$ malejące liniowo z $1.0$ do $0.05$ w ciągu $25\,000$ kroków). Ze względu na lokalną blokadę bibliotek DLL pakietu PyTorch przez zasady kontroli aplikacji w systemie Windows przebieg pilotażowy wykonano na CPU w środowisku Google Colab.
+
+
 
 \section{Plan eksperymentów}
 
-Należy opisać eksperymenty zaplanowane w celu oceny działania agenta.
 
 \begin{center}
-\begin{tabular}{p{0.24\textwidth}p{0.30\textwidth}p{0.30\textwidth}}
+\begin{tabular}{p{0.16\textwidth}p{0.36\textwidth}p{0.36\textwidth}}
 \toprule
 Eksperyment & Co jest zmieniane? & Co jest mierzone? \\
 \midrule
-E1 & Do uzupełnienia & Do uzupełnienia \\
-E2 & Do uzupełnienia & Do uzupełnienia \\
-E3 & Do uzupełnienia & Do uzupełnienia \\
+E1 & Agent losowy (\texttt{RandomAgent}), 100 epizodów & Średni zwrot, długość epizodu, ominięte pociski, \texttt{success\_rate} \\
+E2 & DQN (400 ep. treningu, Colab CPU; ewal. \textit{greedy} 50 ep.) & Średni zwrot $\pm$ std, długość epizodu, ominięte pociski, \texttt{success\_rate}, krzywa uczenia \\
+E3 & Plan: dłuższy trening, strojenie $\varepsilon$-decay i nagrody & Stabilność zbieżności oraz \texttt{success\_rate} $> 0$ \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-W tej sekcji należy wskazać:
-\begin{itemize}
-    \item liczbę epizodów uczenia,
-    \item liczbę powtórzeń eksperymentu albo uzasadnienie braku powtórzeń,
-    \item parametry uczenia,
-    \item metryki oceny,
-    \item warianty środowiska, map lub funkcji nagrody,
-    \item sposób porównania z agentem bazowym.
-\end{itemize}
+W eksperymencie E2 zastosowano stały ziarno losowości (\texttt{seed=42}) oraz pojedynczy przebieg treningowy ($400$ epizodów) ze względu na charakter pilotażowy etapu i czas obliczeń; ewaluację polityki zachłannej (\textit{greedy}) przeprowadzono na $50$ epizodach. Jako punkt odniesienia przyjęto \texttt{RandomAgent} oceniany na $100$ epizodach z użyciem tych samych metryk (średni zwrot i odchylenie standardowe, długość epizodu, liczba ominiętych pocisków oraz \texttt{success\_rate}). Ewentualne warianty środowiskowe, modyfikacje funkcji nagrody i testy wielokrotnych powtórzeń zaplanowano na etap E3.
+
 
 \section{Wyniki}
 
@@ -197,38 +207,43 @@ Należy zinterpretować wyniki. W tej części należy odpowiedzieć m.in. na py
 \end{itemize}
 
 \section{Instrukcja uruchomienia}
-
-Należy opisać sposób uruchomienia projektu od czystego repozytorium. Przykładowo:
+Sposób uruchomienia projektu od czystego repozytorium:
 
 \begin{verbatim}
-git clone https://github.com/...
-cd nazwa-repozytorium
+git clone https://github.com/Igor-przinf/RL-bullet-dodge.git
+cd RL-bullet-dodge
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-python src/main.py
 \end{verbatim}
 
-Należy również wskazać, jak odtworzyć eksperymenty oraz gdzie zapisywane są wyniki.
+\begin{itemize}
+    \item \textbf{Agent bazowy:} \texttt{python src/train\_baseline.py --episodes 100} (zapisuje podsumowanie do \texttt{results/baseline\_results.json}).
+    \item \textbf{Trening DQN} (Colab lub środowisko bez blokady DLL dla PyTorch): \texttt{python src/train\_dqn.py --episodes 400 --seed 42}, generuje \texttt{results/dqn\_policy.pt}, \texttt{results/dqn\_results.json} oraz \texttt{results/dqn\_learning\_curve.png}.
+\end{itemize}
+
+
+
 
 \section{Wsparcie AI}
 
 W tej sekcji należy obowiązkowo opisać wykorzystanie narzędzi sztucznej inteligencji. Jeżeli student nie korzystał z takich narzędzi, należy wpisać jednoznaczną informację, że nie korzystano ze wsparcia AI.
 
-\begin{center}
-\begin{tabular}{p{0.13\textwidth}p{0.19\textwidth}p{0.21\textwidth}p{0.27\textwidth}}
-\toprule
-Data & Narzędzie/model & Cel użycia & Transkrypt / link / zakres \\
-\midrule
-Do uzupełnienia & Do uzupełnienia & Do uzupełnienia & Do uzupełnienia \\
-Do uzupełnienia & Do uzupełnienia & Do uzupełnienia & Do uzupełnienia \\
-\bottomrule
-\end{tabular}
-\end{center}
+\begin{table}[H]
+\centering
+\caption{Wykaz konsultacji z narzędziami AI wykorzystanych podczas etapu E2.}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{2.1cm}|>{\raggedright\arraybackslash}p{2.4cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}p{4.4cm}|}
+\hline
+\textbf{Data} & \textbf{Narzędzie/ model} & \textbf{Cel użycia} & \textbf{Transkrypt / link / zakres} \\
+\hline
+18.12.2026 & Gemini & Przegląd DQN, konfiguracja Colaba, diagnostyka artefaktów, weryfikacja spójności opisu & \url{https://share.gemini.google/Qyg8UaZXIFme} \\
+\hline
+\end{tabularx}
+\end{table}
 
-Należy zapisać transkrypty rozmów z modelami AI wraz z datą oraz nazwą modelu. Jeżeli rozmowa odbywała się poza narzędziami programistycznymi, należy dodatkowo udostępnić całą rozmowę poprzez link, o ile użyte narzędzie umożliwia takie udostępnienie.
+\noindent Środowisko, baseline i skład raportu wykonano samodzielnie; AI służyło do przeglądu DQN, konfiguracji Colaba, kontroli artefaktów i spójności opisów. Zmiany architektury, licznika \texttt{total\_steps}, logiki ewaluacji, pełny baseline (100 ep.) oraz część uwag o składzie PDF (potwierdzonych wizualnie) odłożono do etapu E3.
 
-Student powinien także wyjaśnić, które elementy wygenerowane lub zasugerowane przez AI zostały samodzielnie sprawdzone, zmodyfikowane albo odrzucone.
+
 
 \section{Literatura}
 
