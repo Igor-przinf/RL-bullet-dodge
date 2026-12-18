@@ -1,9 +1,15 @@
 import argparse
 import json
 from pathlib import Path
+import sys
 from typing import Dict, List
+
 import matplotlib.pyplot as plt
 import numpy as np
+
+_SRC_DIR = Path(__file__).resolve().parent
+if str(_SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(_SRC_DIR))
 
 from dqn_agent import DQNAgent
 from environment import BulletDodgeEnv
