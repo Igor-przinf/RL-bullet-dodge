@@ -20,7 +20,7 @@ class Bullet:
 
 
 class BulletDodgeEnv:
-    """Środowisko 2D unikania pocisków zgodne z formalizacją MDP."""
+    """Środowisko 2D unikania pocisków."""
 
     ACTION_NAMES = {
         0: "stay",
