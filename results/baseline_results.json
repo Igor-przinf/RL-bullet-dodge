@@ -1,9 +1,9 @@
 {
-  "episodes": 5.0,
-  "mean_return": -22.8,
-  "std_return": 8.35224520712844,
-  "mean_episode_length": 78.2,
-  "std_episode_length": 8.35224520712844,
-  "mean_dodged_bullets": 0.0,
+  "episodes": 100.0,
+  "mean_return": -15.45,
+  "std_return": 23.5335,
+  "mean_episode_length": 85.55,
+  "std_episode_length": 23.5335,
+  "mean_dodged_bullets": 0.06,
   "success_rate": 0.0
 }
